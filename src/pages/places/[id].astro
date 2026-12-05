@@ -66,9 +66,12 @@ const mainSections = sections.filter((s) => s !== checklist);
         <div class="container photo-hero-text">
           <p class="crumb"><a href={`${BASE}/`}>清单</a><span aria-hidden="true">/</span>{d.region}</p>
           <div class="head-top">
-            <h1>{d.title}</h1>
+            <h1 aria-label={d.title}>
+              {[...d.title].map((ch, i) => <span class="ch" aria-hidden="true" style={`--d: ${i}`}>{ch}</span>)}
+            </h1>
             <span class={`badge badge-${status}`}>{STATUS_META[status].label}</span>
           </div>
+          <span class="gold-rule" aria-hidden="true"></span>
           <p class="head-meta">
             <span>{d.country} · {d.region}</span>
             <span class="dot">·</span>
@@ -149,7 +152,17 @@ const mainSections = sections.filter((s) => s !== checklist);
       {neighbors.length > 0 && (
         <nav class="neighbors" aria-label="其他目的地">
           {neighbors.map(({ place: p, label }) => (
-            <a class={`neighbor neighbor-${label === '上一个' ? 'prev' : 'next'}`} href={`${BASE}/places/${p.id}/`}>
+            <a class={`neighbor neighbor-${label === '上一个' ? 'prev' : 'next'}${p.data.photos[0] ? ' has-img' : ''}`} href={`${BASE}/places/${p.id}/`}>
+              {p.data.photos[0] && (
+                <Image
+                  class="neighbor-img"
+                  src={p.data.photos[0].src}
+                  alt=""
+                  widths={widthsFor(p.data.photos[0].src, [480, 720])}
+                  sizes="(max-width: 560px) 100vw, 420px"
+                  loading="lazy"
+                />
+              )}
               <span class="neighbor-label">{label === '上一个' ? '← ' : ''}{label}{label === '下一个' ? ' →' : ''}</span>
               <span class="neighbor-title">{p.data.title}</span>
               <span class="neighbor-country">{p.data.country}</span>
@@ -608,4 +621,212 @@ const mainSections = sections.filter((s) => s !== checklist);
       grid-column: auto;
     }
   }
+
+  /* ================= 第二轮：更华丽 ================= */
+
+  /* 头图标题逐字浮现，标题下一道流金细线 */
+  .photo-hero h1 .ch {
+    display: inline-block;
+    animation: char-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(0.35s + var(--d) * 0.08s);
+  }
+
+  @keyframes char-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.4em);
+      filter: blur(10px);
+    }
+  }
+
+  .gold-rule {
+    display: block;
+    width: 5.5rem;
+    height: 2px;
+    margin: 0.9rem 0 0.2rem;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #d99a3e, #fff1cf, #f6d48a);
+    background-size: 200% 100%;
+    transform-origin: left;
+    animation:
+      rule-grow 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.9s backwards,
+      rule-shine 5s linear 2s infinite;
+  }
+
+  @keyframes rule-grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes rule-shine {
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  .photo-hero :global(.photo-hero-img) {
+    will-change: transform;
+  }
+
+  /* 正文小节：一个描边大序号 */
+  .article-main {
+    counter-reset: sec;
+  }
+
+  .prose-section {
+    counter-increment: sec;
+  }
+
+  .prose-section h2::before {
+    content: counter(sec, decimal-leading-zero);
+    width: auto;
+    height: auto;
+    background: none;
+    font-size: 2.2rem;
+    font-weight: 900;
+    line-height: 1;
+    color: transparent;
+    -webkit-text-stroke: 1.2px var(--accent);
+  }
+
+  .prose-section h2::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    margin-left: 0.4rem;
+    background: linear-gradient(90deg, var(--line), transparent);
+  }
+
+  .info-card {
+    border-radius: 20px;
+    background:
+      linear-gradient(var(--card), var(--card)) padding-box,
+      linear-gradient(140deg, color-mix(in srgb, var(--accent) 60%, transparent), var(--line) 40%, var(--line) 70%, color-mix(in srgb, var(--primary) 40%, transparent)) border-box;
+    border: 1px solid transparent;
+  }
+
+  /* 心动理由：一张深色鎏金卡 */
+  .motivation-quote {
+    padding: 3.2rem clamp(1.4rem, 5vw, 3.4rem);
+    border: 0;
+    border-radius: 26px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 15% 0%, rgba(246, 212, 138, 0.3), transparent 45%),
+      radial-gradient(circle at 100% 100%, rgba(228, 140, 99, 0.35), transparent 50%),
+      linear-gradient(130deg, #2c1c12, #5a2c1a 60%, #8a3d22);
+    box-shadow: 0 40px 80px -42px rgba(80, 36, 16, 0.75);
+  }
+
+  .motivation-quote::before {
+    top: 0.1em;
+    left: 0.4em;
+    font-size: 7rem;
+    color: rgba(246, 212, 138, 0.22);
+  }
+
+  .motivation-quote p {
+    position: relative;
+    background: linear-gradient(100deg, #f6d48a, #fff1cf 45%, #e0a24a);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .motivation-quote footer {
+    position: relative;
+    color: rgba(255, 248, 236, 0.65);
+    letter-spacing: 0.15em;
+  }
+
+  /* 上一个 / 下一个：带照片的大卡 */
+  .neighbor {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 150px;
+    justify-content: flex-end;
+    padding: 1.3rem 1.5rem;
+    border-radius: 20px;
+  }
+
+  .neighbor.has-img {
+    color: #fffaf0;
+    border-color: transparent;
+    background: #2a1f17;
+  }
+
+  .neighbor :global(.neighbor-img) {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .neighbor.has-img::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(to top, rgba(16, 10, 6, 0.85), rgba(16, 10, 6, 0.25));
+  }
+
+  .neighbor:hover :global(.neighbor-img) {
+    transform: scale(1.08);
+  }
+
+  .neighbor.has-img .neighbor-label {
+    color: #f6d48a;
+  }
+
+  .neighbor.has-img .neighbor-country {
+    color: rgba(255, 248, 236, 0.75);
+  }
+
+  .neighbor.has-img:hover .neighbor-title {
+    color: #fff;
+  }
+
+  .neighbor.has-img .neighbor-title {
+    font-size: 1.6rem;
+    font-weight: 900;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gold-rule {
+      animation: none !important;
+    }
+  }
 </style>
+
+<script>
+  // 头图视差：往下滚时照片慢一拍，标题上浮淡出
+  const hero = document.querySelector<HTMLElement>('.photo-hero');
+  const img = hero?.querySelector<HTMLElement>('.photo-hero-img');
+  const text = hero?.querySelector<HTMLElement>('.photo-hero-text');
+  if (hero && img && text && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let ticking = false;
+    const update = () => {
+      const h = hero.offsetHeight;
+      const y = Math.min(window.scrollY, h);
+      img.style.translate = `0 ${y * 0.35}px`;
+      text.style.translate = `0 ${y * -0.12}px`;
+      text.style.opacity = String(Math.max(0, 1 - y / (h * 0.8)));
+      ticking = false;
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(update);
+        }
+      },
+      { passive: true }
+    );
+  }
+</script>
