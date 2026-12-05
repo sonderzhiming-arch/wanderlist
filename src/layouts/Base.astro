@@ -45,26 +45,85 @@ const nav = [
     {canonical && <meta property="og:url" content={canonical} />}
     {image && <meta property="og:image" content={image} />}
     <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+    <meta name="theme-color" content="#f9f4ea" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b1713" media="(prefers-color-scheme: dark)" />
     <title>{title}</title>
+    <!-- 有 JS 时才启用「滚动淡入」，没 JS 的环境内容照常显示 -->
+    <script is:inline>document.documentElement.classList.add('js');</script>
     <slot name="head" />
   </head>
   <body>
-    <header class="site-header">
-      <a class="brand" href={`${BASE}/`}>
-        <span class="brand-en">Wanderlist</span>
-        <span class="brand-zh">旅行愿望清单</span>
-      </a>
-      <nav class="site-nav">
-        {nav.map((item) => (
-          <a href={item.href} aria-current={section === item.key ? 'page' : undefined}>
-            {item.label}
-          </a>
-        ))}
-      </nav>
-    </header>
+    <div class="site-header-wrap">
+      <header class="site-header">
+        <a class="brand" href={`${BASE}/`}>
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="17.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.6 2.4" />
+            <circle cx="20" cy="20" r="12.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.55" />
+            <path d="M20 9.5 23 20 20 30.5 17 20Z" fill="currentColor" />
+            <path d="M20 9.5 23 20H17Z" style="fill: var(--accent)" />
+            <circle cx="20" cy="20" r="1.6" style="fill: var(--paper)" />
+          </svg>
+          <span class="brand-en">Wanderlist</span>
+          <span class="brand-zh">旅行愿望清单</span>
+        </a>
+        <nav class="site-nav" aria-label="主导航">
+          {nav.map((item) => (
+            <a href={item.href} aria-current={section === item.key ? 'page' : undefined}>
+              {item.label}
+            </a>
+          ))}
+        </nav>
+      </header>
+    </div>
     <slot />
     <footer class="site-footer">
-      <span class="footer-mark">Wanderlist</span> · 想去的地方，都值得被记住
+      <div><span class="footer-mark">Wanderlist</span> · 想去的地方，都值得被记住</div>
+      <nav class="footer-nav" aria-label="页脚导航">
+        {nav.map((item) => <a href={item.href}>{item.label}</a>)}
+      </nav>
     </footer>
+    <script>
+      // 页头滚动后加一道细线和阴影
+      const headerWrap = document.querySelector<HTMLElement>('.site-header-wrap');
+      // 详情页顶部的阅读进度条
+      const progress = document.querySelector<HTMLElement>('.read-progress');
+      let ticking = false;
+      function onScroll() {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          headerWrap?.classList.toggle('is-scrolled', window.scrollY > 8);
+          if (progress) {
+            const max = document.documentElement.scrollHeight - window.innerHeight;
+            progress.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+          }
+          ticking = false;
+        });
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+
+      // 带 data-reveal 的元素滚动到视野里时淡入
+      const revealItems = document.querySelectorAll<HTMLElement>('[data-reveal]');
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                const el = entry.target as HTMLElement;
+                el.classList.add('is-in');
+                // 淡入结束后去掉错落延迟，之后的悬停动效立即响应
+                el.addEventListener('transitionend', () => (el.style.transitionDelay = '0s'), { once: true });
+                io.unobserve(el);
+              }
+            }
+          },
+          { rootMargin: '0px 0px -6% 0px', threshold: 0.08 }
+        );
+        revealItems.forEach((el) => io.observe(el));
+      } else {
+        revealItems.forEach((el) => el.classList.add('is-in'));
+      }
+    </script>
   </body>
 </html>
