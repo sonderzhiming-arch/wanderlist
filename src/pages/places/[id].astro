@@ -1,22 +1,35 @@
 ---
+import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import { marked } from 'marked';
 import Lightbox from '../../components/Lightbox.astro';
 import PhotoMosaic from '../../components/PhotoMosaic.astro';
 import Base from '../../layouts/Base.astro';
-import { ogImageUrl } from '../../lib/photos';
+import { ogImageUrl, widthsFor } from '../../lib/photos';
 import { BASE, STATUS_META, formatDate, withBase, type Status } from '../../lib/utils';
 
 export async function getStaticPaths() {
-  const places = await getCollection('places');
-  return places.map((place) => ({ params: { id: place.id }, props: { place } }));
+  // 和首页同样按记录时间倒序，用来做底部的「上一个 / 下一个」
+  const places = (await getCollection('places')).sort(
+    (a, b) => b.data.addedDate.getTime() - a.data.addedDate.getTime()
+  );
+  return places.map((place, i) => ({
+    params: { id: place.id },
+    props: { place, prev: places[i - 1], next: places[i + 1] },
+  }));
 }
 
-const { place } = Astro.props;
+const { place, prev, next } = Astro.props;
 const d = place.data;
 const status = d.status as Status;
 
+// 有照片（且没手动指定封面）时，用第一张照片做满屏头图，标题叠在照片上；否则沿用插画横幅
+const heroPhoto = d.coverImage ? undefined : d.photos[0];
 const banner = d.coverImage ? withBase(d.coverImage) : d.illustration ? withBase(d.illustration) : null;
+const neighbors = [
+  prev && { place: prev, label: '上一个' },
+  next && { place: next, label: '下一个' },
+].filter(Boolean) as { place: typeof place; label: string }[];
 const ogImage = d.photos[0] ? await ogImageUrl(d.photos[0], Astro.site) : undefined;
 
 // 正文按二级标题拆分：美景 / 人文 / 美食 进主栏，「出发前 checklist」进侧栏
@@ -37,35 +50,69 @@ const mainSections = sections.filter((s) => s !== checklist);
 
 <Base title={`${d.title} · Wanderlist`} description={d.motivation} image={ogImage} type="article">
   <main>
-    <div class="banner">
-      {banner ? (
-        <img src={banner} alt={`${d.title}插画`} width="800" height="500" />
-      ) : (
-        <div class="banner-fallback"><span>{d.title}</span></div>
-      )}
-    </div>
+    <div class="read-progress" aria-hidden="true"></div>
+    {heroPhoto ? (
+      <header class="photo-hero">
+        <Image
+          class="photo-hero-img"
+          src={heroPhoto.src}
+          alt={heroPhoto.caption}
+          widths={widthsFor(heroPhoto.src, [800, 1280, 1920])}
+          sizes="100vw"
+          loading="eager"
+          fetchpriority="high"
+        />
+        <div class="photo-hero-shade" aria-hidden="true"></div>
+        <div class="container photo-hero-text">
+          <p class="crumb"><a href={`${BASE}/`}>清单</a><span aria-hidden="true">/</span>{d.region}</p>
+          <div class="head-top">
+            <h1>{d.title}</h1>
+            <span class={`badge badge-${status}`}>{STATUS_META[status].label}</span>
+          </div>
+          <p class="head-meta">
+            <span>{d.country} · {d.region}</span>
+            <span class="dot">·</span>
+            <span>记录于 {formatDate(d.addedDate)}</span>
+            <a class="source-tag" href={d.sourceUrl} target="_blank" rel="noopener noreferrer">
+              来源：{d.sourcePlatform} ↗
+            </a>
+          </p>
+          <p class="photo-hero-caption">{heroPhoto.caption}</p>
+        </div>
+      </header>
+    ) : (
+      <div class="banner">
+        {banner ? (
+          <img src={banner} alt={`${d.title}插画`} width="800" height="500" />
+        ) : (
+          <div class="banner-fallback"><span>{d.title}</span></div>
+        )}
+      </div>
+    )}
 
     <div class="container article-wrap">
-      <header class="article-head">
-        <div class="head-top">
-          <h1>{d.title}</h1>
-          <span class={`badge badge-${status}`}>{STATUS_META[status].label}</span>
-        </div>
-        <p class="head-meta">
-          <span>{d.country} · {d.region}</span>
-          <span class="dot">·</span>
-          <span>记录于 {formatDate(d.addedDate)}</span>
-          <a class="source-tag" href={d.sourceUrl} target="_blank" rel="noopener noreferrer">
-            来源：{d.sourcePlatform} ↗
-          </a>
-        </p>
-      </header>
+      {!heroPhoto && (
+        <header class="article-head">
+          <div class="head-top">
+            <h1>{d.title}</h1>
+            <span class={`badge badge-${status}`}>{STATUS_META[status].label}</span>
+          </div>
+          <p class="head-meta">
+            <span>{d.country} · {d.region}</span>
+            <span class="dot">·</span>
+            <span>记录于 {formatDate(d.addedDate)}</span>
+            <a class="source-tag" href={d.sourceUrl} target="_blank" rel="noopener noreferrer">
+              来源：{d.sourcePlatform} ↗
+            </a>
+          </p>
+        </header>
+      )}
 
       <div class="article-grid">
         <article class="article-main">
           <PhotoMosaic photos={d.photos} />
           {mainSections.map((section) => (
-            <section class="prose-section">
+            <section class="prose-section" data-reveal>
               <h2>{section.heading}</h2>
               <div class="prose" set:html={section.html} />
             </section>
@@ -73,7 +120,7 @@ const mainSections = sections.filter((s) => s !== checklist);
         </article>
 
         <aside class="article-aside">
-          <div class="info-card">
+          <div class="info-card" data-reveal>
             <dl class="info-facts">
               <div>
                 <dt>签证</dt>
@@ -86,7 +133,7 @@ const mainSections = sections.filter((s) => s !== checklist);
             </dl>
           </div>
           {checklist && (
-            <div class="info-card checklist-card">
+            <div class="info-card checklist-card" data-reveal style="--i: 1">
               <h2>{checklist.heading}</h2>
               <div class="prose prose-small" set:html={checklist.html} />
             </div>
@@ -94,10 +141,22 @@ const mainSections = sections.filter((s) => s !== checklist);
         </aside>
       </div>
 
-      <blockquote class="motivation-quote">
+      <blockquote class="motivation-quote" data-reveal>
         <p>{d.motivation}</p>
         <footer>—— 记录于 {formatDate(d.addedDate)}</footer>
       </blockquote>
+
+      {neighbors.length > 0 && (
+        <nav class="neighbors" aria-label="其他目的地">
+          {neighbors.map(({ place: p, label }) => (
+            <a class={`neighbor neighbor-${label === '上一个' ? 'prev' : 'next'}`} href={`${BASE}/places/${p.id}/`}>
+              <span class="neighbor-label">{label === '上一个' ? '← ' : ''}{label}{label === '下一个' ? ' →' : ''}</span>
+              <span class="neighbor-title">{p.data.title}</span>
+              <span class="neighbor-country">{p.data.country}</span>
+            </a>
+          ))}
+        </nav>
+      )}
 
       <p class="back-link"><a href={`${BASE}/`}>← 返回清单</a></p>
     </div>
@@ -291,9 +350,12 @@ const mainSections = sections.filter((s) => s !== checklist);
 
   .motivation-quote {
     margin: 2.6rem 0 0;
-    padding: 2.4rem 2.6rem;
-    background: var(--paper-deep);
-    border-radius: 16px;
+    padding: 2.6rem 2.6rem;
+    background:
+      radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 45%),
+      var(--paper-deep);
+    border: 1px solid var(--line);
+    border-radius: 18px;
     position: relative;
     text-align: center;
   }
@@ -325,8 +387,180 @@ const mainSections = sections.filter((s) => s !== checklist);
   }
 
   .back-link {
-    padding: 2rem 0 3rem;
+    padding: 1.6rem 0 3rem;
     margin: 0;
+  }
+
+  .back-link a {
+    display: inline-block;
+    transition: transform 0.25s ease;
+  }
+
+  .back-link a:hover {
+    transform: translateX(-4px);
+  }
+
+  /* ---------- 照片头图：满屏照片 + 渐变 + 标题叠在上面 ---------- */
+  .photo-hero {
+    position: relative;
+    height: clamp(360px, 68vh, 620px);
+    margin-top: -1px;
+    overflow: hidden;
+    background: #2a211a;
+    color: #fffaf0;
+  }
+
+  .photo-hero :global(.photo-hero-img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: hero-zoom 14s ease-out backwards;
+  }
+
+  @keyframes hero-zoom {
+    from {
+      transform: scale(1.08);
+    }
+  }
+
+  .photo-hero-shade {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(to top, rgba(22, 16, 11, 0.82) 0%, rgba(22, 16, 11, 0.35) 42%, rgba(22, 16, 11, 0) 70%),
+      linear-gradient(to bottom, rgba(22, 16, 11, 0.25), transparent 22%);
+  }
+
+  .photo-hero-text {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding-bottom: 2.4rem;
+    animation: hero-rise 1s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards;
+  }
+
+  @keyframes hero-rise {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+  }
+
+  .crumb {
+    margin: 0 0 0.6rem;
+    display: flex;
+    gap: 0.6rem;
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    color: rgba(255, 250, 240, 0.78);
+  }
+
+  .crumb a {
+    color: inherit;
+  }
+
+  .crumb a:hover {
+    color: #fff;
+  }
+
+  .photo-hero h1 {
+    font-size: clamp(2.4rem, 6vw, 4rem);
+    color: #fffaf0;
+    text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35);
+    letter-spacing: 0.04em;
+  }
+
+  .photo-hero .head-meta {
+    color: rgba(255, 250, 240, 0.86);
+  }
+
+  .photo-hero .source-tag {
+    color: #fffaf0;
+    background: rgba(255, 250, 240, 0.12);
+    border-color: rgba(255, 250, 240, 0.35);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  .photo-hero .source-tag:hover {
+    background: rgba(255, 250, 240, 0.22);
+    border-color: rgba(255, 250, 240, 0.6);
+  }
+
+  .photo-hero-caption {
+    position: absolute;
+    right: 1.5rem;
+    bottom: 2.5rem;
+    margin: 0;
+    font-size: 0.78rem;
+    color: rgba(255, 250, 240, 0.7);
+    letter-spacing: 0.06em;
+  }
+
+  .photo-hero-caption::before {
+    content: '▲ ';
+    font-size: 0.7em;
+    opacity: 0.7;
+  }
+
+  .photo-hero + .article-wrap .article-grid {
+    padding-top: 2.6rem;
+  }
+
+  /* ---------- 底部「上一个 / 下一个」 ---------- */
+  .neighbors {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 2.6rem;
+  }
+
+  .neighbor {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 1.1rem 1.3rem;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    color: var(--ink);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.3s ease;
+  }
+
+  .neighbor-next {
+    grid-column: 2;
+    text-align: right;
+  }
+
+  .neighbor:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lift);
+    border-color: color-mix(in srgb, var(--primary) 30%, var(--line));
+  }
+
+  .neighbor-label {
+    font-size: 0.78rem;
+    letter-spacing: 0.2em;
+    color: var(--ink-soft);
+  }
+
+  .neighbor-title {
+    font-family: var(--serif);
+    font-size: 1.3rem;
+    font-weight: 700;
+    transition: color 0.25s ease;
+  }
+
+  .neighbor:hover .neighbor-title {
+    color: var(--primary);
+  }
+
+  .neighbor-country {
+    font-size: 0.85rem;
+    color: var(--ink-soft);
   }
 
   @media (max-width: 900px) {
@@ -350,6 +584,28 @@ const mainSections = sections.filter((s) => s !== checklist);
 
     .motivation-quote {
       padding: 2rem 1.4rem;
+    }
+
+    .photo-hero {
+      height: clamp(320px, 58vh, 480px);
+    }
+
+    .photo-hero-text {
+      padding-bottom: 1.6rem;
+    }
+
+    .photo-hero-caption {
+      display: none;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .neighbors {
+      grid-template-columns: 1fr;
+    }
+
+    .neighbor-next {
+      grid-column: auto;
     }
   }
 </style>
