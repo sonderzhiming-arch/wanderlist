@@ -111,7 +111,8 @@ body::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.35 0 0 0 0 0.24 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* 背后三团慢慢漂移的暖色光，像透过窗纸的夕照 */
+/* 背后三团静止的暖色光，像透过窗纸的夕照。
+   不做动画、不用 filter 模糊：它在所有磨砂层背后，一动就会让每一帧都重新算模糊，滚动会卡 */
 .aurora {
   position: fixed;
   inset: 0;
@@ -125,40 +126,25 @@ body::before {
   width: 52vmax;
   height: 52vmax;
   border-radius: 50%;
-  filter: blur(80px);
   opacity: var(--aurora-opacity);
-  animation: aurora-drift 26s ease-in-out infinite alternate;
 }
 
 .aurora span:nth-child(1) {
   left: -16vmax;
   top: -18vmax;
-  background: radial-gradient(circle, var(--accent), transparent 68%);
+  background: radial-gradient(circle, var(--accent), transparent 70%);
 }
 
 .aurora span:nth-child(2) {
   right: -20vmax;
   top: 20vh;
-  background: radial-gradient(circle, var(--primary), transparent 68%);
-  animation-duration: 32s;
-  animation-delay: -8s;
+  background: radial-gradient(circle, var(--primary), transparent 70%);
 }
 
 .aurora span:nth-child(3) {
   left: 20vw;
   bottom: -30vmax;
-  background: radial-gradient(circle, #6fa8a0, transparent 68%);
-  animation-duration: 38s;
-  animation-delay: -16s;
-}
-
-@keyframes aurora-drift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(8vmax, 6vmax, 0) scale(1.18);
-  }
+  background: radial-gradient(circle, #6fa8a0, transparent 70%);
 }
 
 h1, h2, h3, h4 {
@@ -185,8 +171,8 @@ img {
   top: 0;
   z-index: 50;
   background: var(--header-bg);
-  -webkit-backdrop-filter: saturate(1.4) blur(14px);
-  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid transparent;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
@@ -497,10 +483,6 @@ button:focus-visible {
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;
-  }
-
-  .aurora span {
-    animation: none !important;
   }
 
   *,
