@@ -18,3 +18,19 @@ export function formatDate(d: Date): string {
 export function withBase(path: string): string {
   return `${BASE}/${path.replace(/^\/+/, '')}`;
 }
+
+/** [47.85, 88.13] -> 「47°51′N 88°08′E」，像地图集里的坐标标注 */
+export function formatCoord([lat, lng]: readonly [number, number]): string {
+  const part = (v: number, pos: string, neg: string) => {
+    const a = Math.abs(v);
+    const deg = Math.floor(a);
+    let min = Math.round((a - deg) * 60);
+    let d = deg;
+    if (min === 60) {
+      d += 1;
+      min = 0;
+    }
+    return `${d}°${String(min).padStart(2, '0')}′${v >= 0 ? pos : neg}`;
+  };
+  return `${part(lat, 'N', 'S')} ${part(lng, 'E', 'W')}`;
+}

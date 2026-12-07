@@ -78,10 +78,29 @@ const nav = [
     </div>
     <slot />
     <footer class="site-footer">
-      <div><span class="footer-mark">Wanderlist</span> · 想去的地方，都值得被记住</div>
-      <nav class="footer-nav" aria-label="页脚导航">
-        {nav.map((item) => <a href={item.href}>{item.label}</a>)}
-      </nav>
+      <div class="footer-inner">
+        <div class="footer-top">
+          <p class="footer-kicker">WANDERLIST · 旅行愿望清单</p>
+          <p class="footer-line">想去的地方，都值得被记住。</p>
+        </div>
+        <div class="footer-cols">
+          <div>
+            <p class="footer-h">浏览</p>
+            <nav class="footer-nav" aria-label="页脚导航">
+              {nav.map((item) => <a href={item.href}>{item.label}</a>)}
+            </nav>
+          </div>
+          <div>
+            <p class="footer-h">版式</p>
+            <p>思源宋体 · 思源黑体<br />用 Astro 搭建，托管在 GitHub Pages</p>
+          </div>
+          <div>
+            <p class="footer-h">回到</p>
+            <p><a class="to-top" href="#top">页面顶部 ↑</a></p>
+          </div>
+        </div>
+        <p class="footer-word" aria-hidden="true">Wanderlist</p>
+      </div>
     </footer>
     <script>
       // 页头滚动后加一道细线和阴影

@@ -74,6 +74,23 @@
   animation-duration: 0.28s;
 }
 
+/* 从首页卡片点进详情页时，卡片上的照片直接「长」成详情页的头图（支持的浏览器才有） */
+::view-transition-group(*) {
+  animation-duration: 0.55s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(*),
+::view-transition-new(*) {
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 页头在切页时原地不动 */
+.site-header-wrap {
+  view-transition-name: site-header;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--accent) 38%, transparent);
 }
@@ -303,42 +320,109 @@ button:focus-visible {
 
 .site-footer {
   margin-top: auto;
-  padding: 2.6rem 1.5rem 2.8rem;
-  text-align: center;
+  padding: 0 1.5rem;
   color: var(--ink-soft);
   font-size: 0.85rem;
+  overflow: hidden;
 }
 
-/* 页脚上方一道「虚线航线」 */
-.site-footer::before {
-  content: '';
-  display: block;
+.footer-inner {
   max-width: 1112px;
-  height: 1px;
-  margin: 0 auto 2rem;
-  background: repeating-linear-gradient(to right, var(--line) 0 8px, transparent 8px 14px);
+  margin: 0 auto;
+  padding-top: 3rem;
+  border-top: 1px solid var(--ink);
 }
 
-.site-footer .footer-mark {
-  font-family: var(--serif);
-  color: var(--primary);
+.footer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.6rem 2rem;
+}
+
+.footer-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.42em;
+  color: var(--accent);
   font-weight: 700;
-  letter-spacing: 0.08em;
+}
+
+.footer-line {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.footer-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.6rem 2rem;
+  margin-top: 2.2rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+}
+
+.footer-h {
+  margin: 0 0 0.6rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.32em;
+  color: var(--ink-soft);
+  opacity: 0.8;
+}
+
+.footer-cols p {
+  margin: 0;
+  line-height: 1.8;
 }
 
 .footer-nav {
   display: flex;
-  justify-content: center;
-  gap: 1.4rem;
-  margin-top: 0.7rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
 }
 
-.footer-nav a {
-  color: var(--ink-soft);
+.footer-nav a,
+.to-top {
+  color: var(--ink);
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: 0 1px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  transition: background-size 0.4s var(--ease-out), color 0.2s ease;
 }
 
-.footer-nav a:hover {
+.footer-nav a:hover,
+.to-top:hover {
   color: var(--primary);
+  background-size: 100% 1px;
+}
+
+/* 一行压在页脚底部、只露出上半截的大字 */
+.footer-word {
+  margin: 2.4rem 0 -0.24em;
+  font-family: var(--serif);
+  font-size: clamp(4.2rem, 15.5vw, 12.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-align: center;
+  white-space: nowrap;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 55%, transparent), transparent 82%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  user-select: none;
+}
+
+@media (max-width: 640px) {
+  .footer-cols {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 /* ---------- 状态徽章 ---------- */
@@ -480,9 +564,10 @@ button:focus-visible {
     transform: none;
   }
 
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none;
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 
   *,
