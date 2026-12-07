@@ -6,7 +6,7 @@ import Lightbox from '../../components/Lightbox.astro';
 import PhotoMosaic from '../../components/PhotoMosaic.astro';
 import Base from '../../layouts/Base.astro';
 import { ogImageUrl, widthsFor } from '../../lib/photos';
-import { BASE, STATUS_META, formatDate, withBase, type Status } from '../../lib/utils';
+import { BASE, STATUS_META, formatCoord, formatDate, withBase, type Status } from '../../lib/utils';
 
 export async function getStaticPaths() {
   // 和首页同样按记录时间倒序，用来做底部的「上一个 / 下一个」
@@ -26,6 +26,7 @@ const status = d.status as Status;
 // 有照片（且没手动指定封面）时，用第一张照片做满屏头图，标题叠在照片上；否则沿用插画横幅
 const heroPhoto = d.coverImage ? undefined : d.photos[0];
 const banner = d.coverImage ? withBase(d.coverImage) : d.illustration ? withBase(d.illustration) : null;
+const coord = formatCoord(d.coordinates);
 const neighbors = [
   prev && { place: prev, label: '上一个' },
   next && { place: next, label: '下一个' },
@@ -61,6 +62,7 @@ const mainSections = sections.filter((s) => s !== checklist);
           sizes="100vw"
           loading="eager"
           fetchpriority="high"
+          style={`view-transition-name: place-${place.id}`}
         />
         <div class="photo-hero-shade" aria-hidden="true"></div>
         <div class="container photo-hero-text">
@@ -74,6 +76,8 @@ const mainSections = sections.filter((s) => s !== checklist);
           <span class="gold-rule" aria-hidden="true"></span>
           <p class="head-meta">
             <span>{d.country} · {d.region}</span>
+            <span class="dot">·</span>
+            <span class="coord">{coord}</span>
             <span class="dot">·</span>
             <span>记录于 {formatDate(d.addedDate)}</span>
             <a class="source-tag" href={d.sourceUrl} target="_blank" rel="noopener noreferrer">
@@ -103,6 +107,8 @@ const mainSections = sections.filter((s) => s !== checklist);
           <p class="head-meta">
             <span>{d.country} · {d.region}</span>
             <span class="dot">·</span>
+            <span class="coord">{coord}</span>
+            <span class="dot">·</span>
             <span>记录于 {formatDate(d.addedDate)}</span>
             <a class="source-tag" href={d.sourceUrl} target="_blank" rel="noopener noreferrer">
               来源：{d.sourcePlatform} ↗
@@ -114,8 +120,8 @@ const mainSections = sections.filter((s) => s !== checklist);
       <div class="article-grid">
         <article class="article-main">
           <PhotoMosaic photos={d.photos} />
-          {mainSections.map((section) => (
-            <section class="prose-section" data-reveal>
+          {mainSections.map((section, si) => (
+            <section class={`prose-section${si === 0 ? ' is-first' : ''}`} data-reveal>
               <h2>{section.heading}</h2>
               <div class="prose" set:html={section.html} />
             </section>
@@ -132,6 +138,10 @@ const mainSections = sections.filter((s) => s !== checklist);
               <div>
                 <dt>最佳季节</dt>
                 <dd>{d.bestSeason}</dd>
+              </div>
+              <div>
+                <dt>坐标</dt>
+                <dd class="coord-dd">{coord}</dd>
               </div>
             </dl>
           </div>
@@ -300,6 +310,31 @@ const mainSections = sections.filter((s) => s !== checklist);
   .prose :global(strong) {
     color: var(--primary-deep);
     font-weight: 600;
+  }
+
+  .coord {
+    font-size: 0.82em;
+    letter-spacing: 0.12em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .info-facts dd.coord-dd {
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 第一段的首字下沉，像杂志开篇 */
+  .prose-section.is-first .prose :global(p:first-of-type)::first-letter {
+    float: left;
+    margin: 0.08em 0.14em 0 0;
+    font-family: var(--serif);
+    font-size: 3.3em;
+    font-weight: 900;
+    line-height: 0.9;
+    color: var(--primary);
   }
 
   .article-aside {

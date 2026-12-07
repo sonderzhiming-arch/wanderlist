@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import { widthsFor } from '../lib/photos';
-import { BASE, STATUS_META, formatDate, withBase, type Status } from '../lib/utils';
+import { BASE, STATUS_META, formatCoord, formatDate, withBase, type Status } from '../lib/utils';
 
 const places = (await getCollection('places')).sort(
   (a, b) => b.data.addedDate.getTime() - a.data.addedDate.getTime()
@@ -18,7 +18,7 @@ const visitedCount = statusCount('visited');
 const slides = places
   .filter((p) => p.data.photos.length > 0)
   .slice(0, 6)
-  .map((p) => ({ id: p.id, title: p.data.title, country: p.data.country, photo: p.data.photos[0] }));
+  .map((p) => ({ id: p.id, title: p.data.title, country: p.data.country, coord: formatCoord(p.data.coordinates), photo: p.data.photos[0] }));
 const pad = (n: number) => String(n).padStart(2, '0');
 const line1 = [...'想去的地方，'];
 ---
@@ -75,6 +75,7 @@ const line1 = [...'想去的地方，'];
                 <span class="cine-index">{pad(i + 1)} / {pad(slides.length)}</span>
                 <span class="cine-title">{s.title}</span>
                 <span class="cine-sub">{s.country} · {s.photo.caption}</span>
+                <span class="cine-coord">{s.coord}</span>
                 <span class="cine-enter">探索这里 <span aria-hidden="true">→</span></span>
               </a>
             ))}
@@ -173,6 +174,7 @@ const line1 = [...'想去的地方，'];
                   widths={widthsFor(photo.src, [480, 720, 1080])}
                   sizes="(max-width: 640px) calc(100vw - 48px), (max-width: 1040px) 45vw, 380px"
                   loading={loading}
+                  style={`view-transition-name: place-${place.id}`}
                 />
               ) : drawing ? (
                 <img src={drawing} alt={`${d.title}插画`} width="800" height="500" loading={loading} decoding="async" />
@@ -195,7 +197,7 @@ const line1 = [...'想去的地方，'];
               </span>
             )}
             <div class="card-body">
-              <p class="card-kicker">{d.country} · {d.region}</p>
+              <p class="card-kicker">{d.country} · {d.region}<span class="card-coord">{formatCoord(d.coordinates)}</span></p>
               <h2>{d.title}</h2>
               <div class="card-more">
                 <p class="card-motivation">「{d.motivation}」</p>
@@ -211,6 +213,48 @@ const line1 = [...'想去的地方，'];
     </section>
 
     <p class="empty-hint" hidden>这个组合下还没有记录，换个筛选试试。</p>
+
+    <section class="index" aria-labelledby="index-title">
+      <header class="section-head" data-reveal>
+        <span class="section-no">02</span>
+        <div>
+          <p class="section-kicker">THE INDEX</p>
+          <h2 id="index-title">索引</h2>
+        </div>
+        <p class="section-desc">按记录先后排开，一行一处，像旅行杂志最后那页目录。</p>
+      </header>
+      <ol class="index-list">
+        {places.map((p, i) => (
+          <li data-reveal style={`--i: ${i % 6}`}>
+            <a class="index-row" href={`${BASE}/places/${p.id}/`} data-preview={i}>
+              <span class="ix-no">{pad(i + 1)}</span>
+              <span class="ix-title">{p.data.title}</span>
+              <span class="ix-place">{p.data.country} · {p.data.region}</span>
+              <span class="ix-coord">{formatCoord(p.data.coordinates)}</span>
+              <span class={`ix-status ix-${p.data.status}`}>{STATUS_META[p.data.status as Status].label}</span>
+              <span class="ix-arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+      <div class="index-preview" aria-hidden="true">
+        <div class="ix-frame">
+          {places.map((p, i) =>
+            p.data.photos[0] ? (
+              <span class="ix-img" data-preview={i}>
+                <Image
+                  src={p.data.photos[0].src}
+                  alt=""
+                  widths={widthsFor(p.data.photos[0].src, [480])}
+                  sizes="260px"
+                  loading="lazy"
+                />
+              </span>
+            ) : null
+          )}
+        </div>
+      </div>
+    </section>
 
     <section class="cta-band" data-reveal>
       <div>
@@ -327,6 +371,17 @@ const line1 = [...'想去的地方，'];
       transform: translate3d(6vw, 4vw, 0) scale(1.1);
       opacity: 1;
     }
+  }
+
+  /* 一圈金色细线内框，像装裱好的照片 */
+  .cine::after {
+    content: '';
+    position: absolute;
+    inset: 14px;
+    z-index: 2;
+    border: 1px solid rgba(246, 212, 138, 0.26);
+    border-radius: 18px;
+    pointer-events: none;
   }
 
   .cine-inner {
@@ -1064,6 +1119,225 @@ const line1 = [...'想去的地方，'];
     padding: 2rem 0 3rem;
   }
 
+  /* ================= 坐标：地图集式的小注 ================= */
+  .cine-coord,
+  .card-coord {
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cine-coord {
+    margin-top: 0.15rem;
+    color: rgba(246, 212, 138, 0.8);
+  }
+
+  .card-coord {
+    display: block;
+    margin-top: 0.15rem;
+    letter-spacing: 0.14em;
+    color: rgba(255, 248, 236, 0.62);
+  }
+
+  /* ================= 索引：杂志末页式的目录 ================= */
+  .index {
+    position: relative;
+    margin: 4.2rem 0 1rem;
+  }
+
+  .index-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--ink);
+    counter-reset: none;
+  }
+
+  .index-list li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .index-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 3.4rem minmax(0, 1.3fr) minmax(0, 1fr) 11.5rem 5.5rem 1.5rem;
+    align-items: baseline;
+    gap: 0 1.2rem;
+    padding: 1.15rem 0.4rem;
+    color: var(--ink);
+  }
+
+  /* 悬停时一道金线从左往右划过 */
+  .index-row::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1px;
+    background: linear-gradient(to right, var(--accent), var(--primary));
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 0.6s var(--ease-out);
+  }
+
+  .index-row:hover::after,
+  .index-row:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  .ix-no {
+    font-size: 0.78rem;
+    letter-spacing: 0.2em;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+    transition: color 0.3s ease;
+  }
+
+  .ix-title {
+    font-family: var(--serif);
+    font-size: clamp(1.35rem, 2.6vw, 2rem);
+    font-weight: 900;
+    line-height: 1.25;
+    transition: transform 0.5s var(--ease-out), color 0.3s ease;
+  }
+
+  .ix-place {
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+  }
+
+  .ix-coord {
+    font-size: 0.74rem;
+    letter-spacing: 0.14em;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ix-status {
+    justify-self: start;
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    padding: 0.1em 0.7em;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+  }
+
+  .ix-wishlist {
+    color: var(--badge-wishlist-fg);
+  }
+
+  .ix-planning {
+    color: var(--badge-planning-fg);
+  }
+
+  .ix-visited {
+    color: var(--badge-visited-fg);
+  }
+
+  .ix-arrow {
+    justify-self: end;
+    color: var(--accent);
+    opacity: 0;
+    transform: translateX(-8px);
+    transition: opacity 0.3s ease, transform 0.4s var(--ease-out);
+  }
+
+  .index-row:hover .ix-no,
+  .index-row:focus-visible .ix-no {
+    color: var(--accent);
+  }
+
+  .index-row:hover .ix-title,
+  .index-row:focus-visible .ix-title {
+    color: var(--primary);
+    transform: translateX(0.6rem);
+  }
+
+  .index-row:hover .ix-arrow,
+  .index-row:focus-visible .ix-arrow {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* 跟着鼠标走的小照片：只在有鼠标的设备上出现 */
+  .index-preview {
+    display: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .index-preview {
+      display: block;
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 40;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .ix-frame {
+      position: relative;
+      width: 240px;
+      aspect-ratio: 4 / 5;
+      margin: -150px 0 0 28px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--paper-deep);
+      box-shadow: 0 24px 50px -20px rgba(40, 24, 10, 0.55);
+      opacity: 0;
+      transform: scale(0.86) rotate(-4deg);
+      transition: opacity 0.35s ease, transform 0.5s var(--ease-out);
+    }
+
+    .index-preview.is-on .ix-frame {
+      opacity: 1;
+      transform: scale(1) rotate(-2deg);
+    }
+
+    .ix-img {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    .ix-img.is-on {
+      opacity: 1;
+    }
+
+    .ix-img :global(img) {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .index-row {
+      grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+      gap: 0.15rem 0.9rem;
+    }
+
+    .ix-no {
+      grid-row: span 2;
+    }
+
+    .ix-place {
+      grid-column: 2;
+    }
+
+    .ix-status {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .ix-coord,
+    .ix-arrow {
+      display: none;
+    }
+  }
+
   /* ================= 页尾的地图 / 相册入口 ================= */
   .cta-band {
     position: relative;
@@ -1399,4 +1673,34 @@ const line1 = [...'想去的地方，'];
       });
     });
   });
+  /* ---------- 索引：鼠标指着哪一行，就有一张小照片跟着 ---------- */
+  const preview = document.querySelector<HTMLElement>('.index-preview');
+  const indexList = document.querySelector<HTMLElement>('.index-list');
+  if (preview && indexList && canHover) {
+    const previewImgs = Array.from(preview.querySelectorAll<HTMLElement>('.ix-img'));
+    let px = 0;
+    let py = 0;
+    let raf = 0;
+    const place = () => {
+      raf = 0;
+      preview.style.transform = `translate3d(${px}px, ${py}px, 0)`;
+    };
+    indexList.addEventListener('pointermove', (e) => {
+      px = e.clientX;
+      py = e.clientY;
+      if (!raf) raf = requestAnimationFrame(place);
+    });
+    indexList.querySelectorAll<HTMLElement>('.index-row').forEach((row) => {
+      row.addEventListener('pointerenter', () => {
+        let found = false;
+        previewImgs.forEach((im) => {
+          const on = im.dataset.preview === row.dataset.preview;
+          im.classList.toggle('is-on', on);
+          if (on) found = true;
+        });
+        preview.classList.toggle('is-on', found);
+      });
+    });
+    indexList.addEventListener('pointerleave', () => preview.classList.remove('is-on'));
+  }
 </script>
